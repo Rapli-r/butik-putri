@@ -438,7 +438,7 @@ async function halamanKeranjang() {
     if (act === 'kurang' && c.jumlah > 1) c.jumlah--;
     else if (act === 'tambah' && c.jumlah < c.stok) c.jumlah++;
     else if (act === 'hapus') state.cart.splice(Number(baris.dataset.i), 1);
-    else if (act !== 'cek') return;
+    else return;
     simpanCart(); renderHeader(); gambar();
   };
   app.onchange = (e) => {
