@@ -5,7 +5,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const path = require('path');
 const { pool, jelaskanError } = require('./db');
-const { muat, S } = require('./structures/store');
+const { muat, pastikanSiap, S } = require('./structures/store');
 
 const app = express();
 const PORT = process.env.PORT || 80;
@@ -13,6 +13,7 @@ const SECRET = process.env.JWT_SECRET || 'rahasia-dev-ganti-di-env';
 const ONGKIR = 15000; // ongkos kirim tetap (sama dengan di public/js/app.js)
 const ALUR_STATUS = { Baru: 'Diproses', Diproses: 'Dikirim', Dikirim: 'Selesai' };
 const METODE = ['Transfer Bank', 'QRIS', 'COD (Bayar di Tempat)'];
+const CACHE_TTL_MS = process.env.VERCEL ? 10_000 : Infinity;
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
@@ -22,6 +23,12 @@ class ErrBisnis extends Error {
   constructor(pesan, status = 400) { super(pesan); this.status = status; }
 }
 const h = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+// Pastikan struktur data in-memory terisi saat cold start serverless (Vercel)
+app.use('/api', h(async (req, res, next) => {
+  await pastikanSiap(CACHE_TTL_MS);
+  next();
+}));
 
 const kirimProduk = (p) => ({ ...p, ukuran: String(p.ukuran || '').split(',').filter(Boolean) });
 const nomorPesanan = (id) => 'BP' + String(id).padStart(4, '0');
@@ -352,9 +359,13 @@ app.use((err, req, res, next) => {
 });
 
 // ---------- Mulai ----------
-muat()
-  .then(() => app.listen(PORT, () => console.log(`Butik Putri berjalan di http://localhost:${PORT}`)))
-  .catch((e) => {
-    console.error('Gagal terhubung ke database:', jelaskanError(e));
-    process.exit(1);
-  });
+if (require.main === module && !process.env.VERCEL) {
+  muat()
+    .then(() => app.listen(PORT, () => console.log(`Butik Putri berjalan di http://localhost:${PORT}`)))
+    .catch((e) => {
+      console.error('Gagal terhubung ke database:', jelaskanError(e));
+      process.exit(1);
+    });
+}
+
+module.exports = app;

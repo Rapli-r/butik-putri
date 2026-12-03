@@ -10,11 +10,19 @@ const config = {
   database: process.env.DB_NAME || 'butik_putri'
 };
 
+if (process.env.DB_SSL === 'true') {
+  config.ssl = {
+    minVersion: 'TLSv1.2',
+    rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false'
+  };
+}
+
 const pool = mysql.createPool({
   ...config,
   charset: 'utf8mb4',
   waitForConnections: true,
-  connectionLimit: 10
+  connectionLimit: Number(process.env.DB_CONN_LIMIT) || 10,
+  enableKeepAlive: true
 });
 
 // Pesan error yang mudah dipahami pemula
